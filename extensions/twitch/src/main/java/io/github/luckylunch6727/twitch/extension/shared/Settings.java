@@ -28,6 +28,16 @@ public final class Settings {
     public static final IntSetting DANMAKU_AREA = new IntSetting("danmaku_area", 0, 0, 2);
     public static final IntSetting DANMAKU_MAX_COUNT = new IntSetting("danmaku_max_count", 40, 5, 150);
 
+    // Spoiler protection.
+    /** Plays a little faster while the stream is behind, until it is close to live again. */
+    public static final BooleanSetting LATENCY_CATCH_UP = new BooleanSetting("latency_catch_up", true);
+    public static final IntSetting LATENCY_TARGET_SECONDS = new IntSetting("latency_target_seconds", 4, 2, 20);
+    public static final IntSetting LATENCY_SPEED_PERCENT = new IntSetting("latency_speed_percent", 110, 105, 150);
+    public static final BooleanSetting LATENCY_BADGE = new BooleanSetting("latency_badge", true);
+    /** Danmaku shows no new messages while the stream is further behind than this. */
+    public static final BooleanSetting DANMAKU_PAUSE_ON_LATENCY = new BooleanSetting("danmaku_pause_on_latency", true);
+    public static final IntSetting DANMAKU_PAUSE_LATENCY_SECONDS = new IntSetting("danmaku_pause_latency_seconds", 10, 5, 60);
+
     // Block video ads.
     public static final String DEFAULT_ADBLOCK_CONFIG_URL =
             "https://raw.githubusercontent.com/luckylunch6727/morphe-twitch-patches/main/config/adblock.json";

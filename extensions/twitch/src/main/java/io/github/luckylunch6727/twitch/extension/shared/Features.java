@@ -21,4 +21,8 @@ public final class Features {
     public static boolean adblock() {
         return false;
     }
+
+    public static boolean spoilerProtection() {
+        return false;
+    }
 }

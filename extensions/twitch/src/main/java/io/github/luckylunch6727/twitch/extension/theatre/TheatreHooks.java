@@ -3,6 +3,7 @@ package io.github.luckylunch6727.twitch.extension.theatre;
 import android.view.View;
 
 import io.github.luckylunch6727.twitch.extension.danmaku.DanmakuController;
+import io.github.luckylunch6727.twitch.extension.latency.LatencyGuard;
 import io.github.luckylunch6727.twitch.extension.shared.Features;
 import io.github.luckylunch6727.twitch.extension.shared.Logger;
 import io.github.luckylunch6727.twitch.extension.shared.Settings;
@@ -72,6 +73,11 @@ public final class TheatreHooks {
         } catch (Throwable t) {
             Logger.e("Danmaku render hook failed", t);
         }
+        try {
+            if (Features.spoilerProtection()) LatencyGuard.get().onTheatreRender(root);
+        } catch (Throwable t) {
+            Logger.e("Spoiler protection render hook failed", t);
+        }
     }
 
     /**
@@ -98,6 +104,11 @@ public final class TheatreHooks {
         } catch (Throwable t) {
             Logger.e("onTheatreViewCreated failed", t);
         }
+        try {
+            if (Features.spoilerProtection()) LatencyGuard.get().onTheatreViewCreated(fragment);
+        } catch (Throwable t) {
+            Logger.e("Spoiler protection onTheatreViewCreated failed", t);
+        }
     }
 
     /**
@@ -108,6 +119,11 @@ public final class TheatreHooks {
             if (Features.danmaku()) DanmakuController.get().onTheatreViewDestroyed(fragment);
         } catch (Throwable t) {
             Logger.e("onTheatreViewDestroyed failed", t);
+        }
+        try {
+            if (Features.spoilerProtection()) LatencyGuard.get().onTheatreViewDestroyed(fragment);
+        } catch (Throwable t) {
+            Logger.e("Spoiler protection onTheatreViewDestroyed failed", t);
         }
     }
 }

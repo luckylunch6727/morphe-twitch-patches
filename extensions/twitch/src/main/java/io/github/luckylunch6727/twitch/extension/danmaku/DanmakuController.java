@@ -13,6 +13,8 @@ import java.lang.reflect.Method;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import io.github.luckylunch6727.twitch.extension.latency.LatencyGuard;
+import io.github.luckylunch6727.twitch.extension.shared.Features;
 import io.github.luckylunch6727.twitch.extension.shared.Logger;
 import io.github.luckylunch6727.twitch.extension.shared.Settings;
 import io.github.luckylunch6727.twitch.extension.shared.Utils;
@@ -267,6 +269,8 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
         DanmakuView overlay = view;
         if (current == null || overlay == null || !current.getChannel().equals(channel)) return;
         if (!"".equals(lastStopReason)) return; // Waiting for the delayed disconnect.
+        // The video is far behind: new messages would tell what is about to happen.
+        if (Features.spoilerProtection() && LatencyGuard.get().shouldPauseDanmaku()) return;
         try {
             if (++deliveredCount == 1) {
                 Logger.d("Danmaku first message shown, overlay " + overlay.getWidth() + "x" + overlay.getHeight());

@@ -79,6 +79,28 @@ public final class SettingsDialog {
                 addSlider(content, str("最大同時表示数", "Max messages on screen"), "", Settings.DANMAKU_MAX_COUNT);
             }
 
+            if (Features.spoilerProtection()) {
+                any = true;
+                addHeader(content, str("ネタバレ防止", "Spoiler protection"));
+                addDescription(content, str("映像が生放送より遅れていると、チャットが先の展開を伝えてしまいます。チャットは遅らせずに、映像の遅れを減らします。",
+                        "When the video is behind live, chat tells what is about to happen. Chat is never delayed; the video delay is reduced instead."));
+                addSwitch(content, str("遅れたら少し速く再生して追いつく", "Catch up when behind"),
+                        str("映像の遅れが目標を超えると少し速く再生し、追いついたら通常の速度に戻します。読み込み済みの映像が少ないときは速くしません。",
+                                "Plays a little faster while the video is behind the target, then returns to normal speed. Does not speed up when little video is loaded."),
+                        Settings.LATENCY_CATCH_UP);
+                addSlider(content, str("目標の遅れ", "Target delay"), str("秒", "s"), Settings.LATENCY_TARGET_SECONDS);
+                addSlider(content, str("追いつくときの速度", "Catch-up speed"), "%", Settings.LATENCY_SPEED_PERCENT);
+                addSwitch(content, str("遅れをバッジで表示する", "Show delay badge"),
+                        str("映像の左上に、生放送からの遅れを秒数で表示します。", "Shows how far behind live the video is, at the top left of the video."),
+                        Settings.LATENCY_BADGE);
+                if (Features.danmaku()) {
+                    addSwitch(content, str("遅れが大きい間は弾幕を止める", "Pause danmaku while far behind"),
+                            str("遅れが下の秒数を超えている間は、新しいコメントを流しません。", "Shows no new messages while the delay is above the value below."),
+                            Settings.DANMAKU_PAUSE_ON_LATENCY);
+                    addSlider(content, str("弾幕を止める遅れ", "Pause danmaku above"), str("秒", "s"), Settings.DANMAKU_PAUSE_LATENCY_SECONDS);
+                }
+            }
+
             if (Features.adblock()) {
                 any = true;
                 addAdblockSection(content, onClose);
