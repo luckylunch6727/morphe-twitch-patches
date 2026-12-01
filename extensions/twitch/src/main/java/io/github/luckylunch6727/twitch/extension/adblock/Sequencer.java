@@ -19,6 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * player, and keeps it. The same segment in another playlist is found by its time
  * ({@code #EXT-X-PROGRAM-DATE-TIME}), or by its address within the same playlist.
  * <p>
+ * The player expects the same number for the same moment in every quality, because it moves
+ * between qualities by number. So the numbers are kept per stream, not per quality.
+ * <p>
  * Without ads, the numbers are the same as in the original playlist.
  */
 final class Sequencer {
@@ -49,11 +52,13 @@ final class Sequencer {
     private static final class State {
         final List<Known> known = new ArrayList<>();
         final Map<String, Long> offsets = new HashMap<>();
+        /** First number given to the player, per playlist. It must never go back. */
+        final Map<String, Long> firstNumbers = new HashMap<>();
+        /** Source of the text last given to the player, per playlist. */
+        final Map<String, String> lastSources = new HashMap<>();
         long lastNumber = -1;
-        long firstNumber = -1;
         long lastDiscontinuity;
         long lastTime = -1;
-        String lastSource;
     }
 
     private static final class Segment {
@@ -68,21 +73,22 @@ final class Sequencer {
     }
 
     /**
+     * @param streamKey   The stream (all its qualities share the numbers), such as the channel.
      * @param playlistKey The media playlist that the player asked for, without query.
-     * @param source      Where the text comes from, such as "original" or the backup playlist.
+     * @param source      Where the text comes from: the original or a backup playlist, per quality.
      * @return The playlist with consistent numbers, or the given text if it cannot be read.
      */
-    static String process(String playlistKey, String source, String text) {
+    static String process(String streamKey, String playlistKey, String source, String text) {
         try {
-            return processUnsafe(playlistKey, source, text);
+            return processUnsafe(streamKey, playlistKey, source, text);
         } catch (Throwable t) {
             AdblockLog.error("sequence", t);
             return text;
         }
     }
 
-    private static String processUnsafe(String playlistKey, String source, String text) {
-        if (playlistKey == null || text == null || !text.startsWith("#EXTM3U")) return text;
+    private static String processUnsafe(String streamKey, String playlistKey, String source, String text) {
+        if (streamKey == null || playlistKey == null || text == null || !text.startsWith("#EXTM3U")) return text;
 
         // Parse.
         List<String> header = new ArrayList<>();
@@ -131,15 +137,18 @@ final class Sequencer {
         if (segments.isEmpty()) return text;
 
         if (STATES.size() > MAX_PLAYLISTS) STATES.clear();
-        State state = STATES.get(playlistKey);
+        State state = STATES.get(streamKey);
         if (state == null) {
             state = new State();
-            STATES.put(playlistKey, state);
+            STATES.put(streamKey, state);
         }
 
         synchronized (state) {
             boolean fresh = state.lastNumber < 0;
-            boolean sourceChanged = state.lastSource != null && !state.lastSource.equals(source);
+            String lastSource = state.lastSources.get(playlistKey);
+            boolean sourceChanged = lastSource != null && !lastSource.equals(source);
+            Long firstNumberValue = state.firstNumbers.get(playlistKey);
+            long firstNumber = firstNumberValue == null ? -1 : firstNumberValue;
 
             // Segments before the first one already given to the player are older than what it
             // has, unless none is known (then all are new).
@@ -178,7 +187,7 @@ final class Sequencer {
                     segment.discontinuityNumber = state.lastDiscontinuity + (segment.discontinuity ? 1 : 0);
                 }
 
-                if (segment.number < state.firstNumber) continue; // Never go back.
+                if (segment.number < firstNumber) continue; // Never go back.
                 if (previous != null) {
                     if (segment.number <= previous.number) continue;
                     if (segment.number > previous.number + 1) out.clear(); // Keep the newest run only.
@@ -190,7 +199,7 @@ final class Sequencer {
                 // Nothing new yet. An empty playlist makes the player ask again.
                 StringBuilder empty = new StringBuilder();
                 for (String line : header) empty.append(line).append('\n');
-                empty.append("#EXT-X-MEDIA-SEQUENCE:").append(Math.max(state.lastNumber + 1, 0)).append('\n');
+                empty.append("#EXT-X-MEDIA-SEQUENCE:").append(Math.max(Math.max(state.lastNumber + 1, firstNumber), 0)).append('\n');
                 empty.append("#EXT-X-DISCONTINUITY-SEQUENCE:").append(state.lastDiscontinuity).append('\n');
                 return empty.toString();
             }
@@ -208,7 +217,7 @@ final class Sequencer {
             long oldOffset = state.offsets.containsKey(source) ? state.offsets.get(source) : Long.MIN_VALUE;
             long offset = last.number - last.sourceNumber;
             state.offsets.put(source, offset);
-            state.firstNumber = first.number;
+            state.firstNumbers.put(playlistKey, first.number);
             state.lastNumber = Math.max(state.lastNumber, last.number);
             state.lastDiscontinuity = last.discontinuityNumber;
             for (Segment segment : out) state.lastTime = Math.max(state.lastTime, segment.time);
@@ -216,7 +225,7 @@ final class Sequencer {
                 AdblockLog.event("segment numbers aligned (" + (sourceChanged ? "playlist switched, " : "")
                         + "offset " + offset + ")");
             }
-            state.lastSource = source;
+            state.lastSources.put(playlistKey, source);
 
             // Write.
             StringBuilder result = new StringBuilder(text.length() + 64);

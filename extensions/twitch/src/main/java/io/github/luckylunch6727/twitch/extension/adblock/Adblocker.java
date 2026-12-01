@@ -29,7 +29,6 @@ import io.github.luckylunch6727.twitch.extension.shared.Settings;
 public final class Adblocker {
     private static final long BACKUP_RETRY_MS = 30_000;
     private static final int MAX_TRACKED_PLAYLISTS = 300;
-    private static final String ORIGINAL = "original";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /** Media playlist (without query) to the channel and quality it belongs to. */
@@ -182,6 +181,9 @@ public final class Adblocker {
             ChannelState state = ref == null ? null : state(ref.channel);
 
             String key = withoutQuery(url);
+            // All qualities of a stream share the segment numbers.
+            String stream = ref == null ? key : "channel:" + ref.channel;
+            String original = "original:" + key;
             if (!info.hasAds()) {
                 if (state != null) {
                     synchronized (state) {
@@ -190,7 +192,7 @@ public final class Adblocker {
                         state.backup = null;
                     }
                 }
-                return Sequencer.process(key, ORIGINAL, text);
+                return Sequencer.process(stream, key, original, text);
             }
 
             AdblockLog.count(AdblockLog.PLAYLISTS_WITH_ADS);
@@ -212,16 +214,16 @@ public final class Adblocker {
                 }
                 if (backup != null && backupUrl != null) {
                     AdblockLog.count(AdblockLog.BACKUP_USED);
-                    return Sequencer.process(key, withoutQuery(backupUrl), backup);
+                    return Sequencer.process(stream, key, withoutQuery(backupUrl), backup);
                 }
             }
 
             if (Settings.ADBLOCK_STAGE_STRIP.get()) {
                 Playlists.StripResult result = Playlists.strip(text, config);
                 AdblockLog.add(AdblockLog.SEGMENTS_REMOVED, result.removed);
-                return Sequencer.process(key, ORIGINAL, result.playlist);
+                return Sequencer.process(stream, key, original, result.playlist);
             }
-            return Sequencer.process(key, ORIGINAL, text);
+            return Sequencer.process(stream, key, original, text);
         } catch (Throwable t) {
             AdblockLog.error("media playlist", t);
             return text;
