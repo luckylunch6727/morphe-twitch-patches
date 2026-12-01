@@ -1,150 +1,118 @@
-# 👋🧩 Morphe Patches template
+# Morphe Twitch Patches
 
-Template repository for Morphe Patches.
+Android版 Twitch（`tv.twitch.android.app`）向けの [Morphe](https://morphe.software) パッチ集です。個人で使うために作っています。
 
-## ❓ About
+## 対応バージョン
 
-Patches for apps I like.
+| アプリ | バージョン |
+| --- | --- |
+| Twitch (`tv.twitch.android.app`) | **32.3.0** のみ |
 
-<!-- TODO: Update this about section with a brief introduction/summary about this repo and what it offers. -->
+難読化された名前に頼らず、文字列、リソースID、命令の並びでコードの場所を探しています。それでも、他のバージョンで動く保証はありません。
 
-### How to use these patches
+## 機能
 
-Click the button below, or manually add this repo url to Morphe Manager: https://github.com/xyz-user/xyz-patches
+### 横画面のチャットを隠す（Hide landscape chat）
 
-<a href="https://morphe.software/add-source?github=xyz-user/xyz-patches">
+- 横画面で、横に並ぶチャット、動画に重ねて表示するチャット、チャット入力欄、チャット切り替えボタンを表示しません。プレイヤーは画面幅いっぱいに広がります。
+- アプリの「チャットを閉じた状態」を描画のときだけ使う仕組みなので、アプリに保存されたチャット表示の設定は変わりません。
+- 縦画面は今までどおりです。
+
+### 弾幕チャット（Danmaku chat）
+
+- ライブ配信のチャットを、プレイヤーの上に右から左へ流します。文字は白、縁取りは黒です。
+- チャットにはログインせず匿名（`justinfan` + 乱数）で、読み取り専用で接続します（`wss://irc-ws.chat.twitch.tv`）。こちらから発言することはありません。
+- 流れる文字はタッチを受け取らないので、プレイヤーはいつもどおり操作できます。
+- エモートは文字のまま表示します。
+- 次の場合は切断します。
+  - 横画面でないとき（縦画面で流す設定がオフの場合）
+  - プレイヤーを閉じたとき、チャンネルを切り替えたとき
+  - アプリがバックグラウンドに回ったとき
+  - ピクチャーインピクチャー、ミニプレイヤーのとき
+- 切断されたときは、間隔を空けながら再接続します。
+
+### 設定
+
+Twitch アプリの「設定」メニューの一番下に **「Morphe Twitch パッチの設定」** が追加されます。
+
+| 項目 | 初期値 |
+| --- | --- |
+| 横画面でチャットを隠す | オン |
+| 弾幕を表示する | オン |
+| 縦画面でも流す | オフ |
+| 文字サイズ | 20sp（12〜40） |
+| 速度 | 100%（50〜250） |
+| 不透明度 | 85%（20〜100） |
+| 表示領域 | 全体 / 上半分 / 上1/3 |
+| 最大同時表示数 | 40（5〜150） |
+
+### 動画広告のブロック（準備中）
+
+次の段階で実装する予定です。使う場合は下の「注意」を必ず読んでください。
+
+## 使い方
+
+### Morphe Manager で使う
+
+Morphe Manager に次の URL をパッチの取得元として追加してください。
+
+https://github.com/luckylunch6727/morphe-twitch-patches
+
+<a href="https://morphe.software/add-source?github=luckylunch6727/morphe-twitch-patches">
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-## 🩹 Patches list
+パッチは GitHub の Releases から配布されます。リリースがまだ無いうちは、Manager にパッチが表示されません。
+
+### パソコンでパッチを当ててインストールする
+
+必要なもの：JDK 17 以上、Android SDK（`adb`）、GitHub の PAT（`read:packages`）を `~/.gradle/gradle.properties` に `gpr.user` と `gpr.key` で設定してあること。
+
+1. APKMirror から Twitch 32.3.0 の `.apkm` を取得して `apk/` に置きます。
+2. スマートフォンの USB デバッグをオンにして、パソコンにつなぎます。
+3. 次を実行します。
+
+```powershell
+./scripts/patch-and-install.ps1
+```
+
+macOS / Linux では `./scripts/patch-and-install.sh` を使います。
+
+スクリプトは、ビルド、Morphe Desktop CLI のダウンロード（`tools/` に無いとき）、パッチ適用、`adb install` を順に行います。インストールせずに APK だけ作るときは `-NoInstall`（sh は `--no-install`）を付けます。
+
+**注意**
+- Play ストア版の Twitch が入っていると、署名が違うためインストールできません。先にアンインストールしてください（`adb uninstall tv.twitch.android.app`）。
+- 署名鍵は `tools/morphe-data/morphe.keystore` に作られます。鍵が変わると上書きインストールできなくなるので、このファイルは消さずに取っておいてください。
+
+## 注意
+
+- **自己責任で使ってください。** このパッチ集は Twitch とは関係がありません。アプリの改造は Twitch の利用規約に反するおそれがあります。
+- **広告ブロック機能は個人で使うためのものです。** 使ったことで生じた結果は、すべて使った人の責任です。
+- **プロキシを設定すると、再生リストの取得が第三者のサーバーを通ります。** 視聴しているチャンネルなどがプロキシの運営者に知られます。信頼できるプロキシだけを使ってください。初期設定ではプロキシは空で、使いません。
+- パッチを当てた APK は公開、配布しないでください。
+
+## パッチ一覧
 
 <!-- PATCHES_START -->
 
-<!-- Do not modify this section by hand. The patch list is generated when release.yml creates a new release.
-     
-     This section shows one row for each app. The details of each patch are in PATCHES.md,
-     which is generated at the same time.
+<!-- このセクションは release.yml がリリースを作るときに自動で書き換えます。手で編集しないでください。 -->
 
-     If you wish to manually keep this list updated then remove the PATCHES_START and PATCHES_END 
-     comment blocks entirely. -->
+最初のリリースを作ると、ここにパッチの一覧が表示されます。
 
-#### A list of your patches will automatically be shown here after your first patches release is created.
-
-&nbsp;
-
-## 🚀 Getting development started
-
-To start using this template, follow these steps:
-
-1. [Setup](https://github.com/MorpheApp/morphe-documentation/blob/main/docs/morphe-development/README.md) your development environment including adding a GitHub PAT as described [here](https://github.com/MorpheApp/morphe-patcher/blob/main/docs/2_1_setup.md#-prepare-the-environment).
-2. [Create a new repository using this template](https://github.com/new?template_name=morphe-patches-template&template_owner=MorpheApp). Select create a new repository, and **enable 'Include all branches'** 
-3. Enable "Allow GitHub Actions to create and approve pull requests" in your repo Settings > Actions > General > Workflow permissions
-4. Update the [build.gradle.kts](patches/build.gradle.kts) file (Specifically, the 
-   [group of the project](patches/build.gradle.kts#L1), and the [About](patches/build.gradle.kts#L6-L11))
-5. Update the [README.md](README.md) file to be specific of your repo, and update the links in the [issue templates](.github/ISSUE_TEMPLATE).
-6. Choose a name for your patches project. Keep in mind you must use a name that does not 
-   imply authorship by the Morphe open source project. If unsure, then simply name these
-   patches after yourself ("UserXYZ Morphe patches"). See the [NOTICE](NOTICE) for details. 
-7. (Optional): Add `patches-bundle.png` to the project if you want a custom icon to show in
-   Morphe Manager instead of your GitHub profile avatar.
-8. (Optional): Set `INCLUDE_APP_ICONS = True` in [generate_patches_readme.py](.github/scripts/generate_patches_readme.py) to show app icons in the generated patches list.
-9. (Optional): Sign your releases, so Morphe Manager refuses a release that was changed or swapped after you published it:
-   1. Run `./gradlew generateSigningKey`. It creates `morphe-signing.pub` and `morphe-signing.key`.
-   2. Commit `morphe-signing.pub`. Never commit `morphe-signing.key`, it is already ignored by git.
-   3. Add the content of `morphe-signing.key` as the `MORPHE_SIGNING_KEY` secret in your repo
-      Settings > Secrets and variables > Actions, then keep a backup of it somewhere safe and delete the file.
-
-   Every release is signed from then on. If you lose the key or it leaks, create a new one the same way;
-   users then have to confirm the new key in Morphe Manager before they get your next release.
-
-10. Set up [AI issue triage](#-ai-issue-triage), or turn it off.
-
-🎉 You are now ready to start creating patches!
-
-## 🧑‍💻 Dev usage
-
-To develop and release your Patches using this template:
-
-- **Make all changes to the `dev` branch.**
-- For local development work build your patches using the gradle task `./gradlew buildAndroid` to generate the mpp file found in `patches/build/libs/patches-*.mpp`. Apply your patches locally using Morphe Desktop tool like any other patch bundle.
-- Always use [Semantic commit](https://kapeli.com/cheat_sheets/Semantic_Commits.docset/Contents/Resources/Documents/index) messages for commits. To keep it simple use only 3 commit message types: 
-  - `feat: Added a new feature`
-  - `fix: Some problem now fixed`
-  - `chore: Random change you do not want in the user facing changelog`
-- Commits of `fix:` and `feat:` will automatically generate new pre-releases and `chore:` will not create a new release.
-- Users can apply your dev branch releases by enabling `pre-release` in Morphe Manager patch sources.
-- When your dev branch is ready, and you want a stable release, merge dev branch to main (do not squash, and only merge).
-- **Always use semantic release (release.yml)**. Do not manually upload or create releases by hand
-  because many files must be updated and release.yml handles everything.
-
-## 🤓 Tips
-- See the [patcher documentation](https://github.com/MorpheApp/morphe-patcher/blob/main/docs/1_patcher_intro.md) for more examples of creating patches and fingerprints.
-- Do not use AI to create new release scripts. The `release.yml` here already handles everything.
-  If you need something custom with your releases then modify the existing `release.yml`
-  and `.releaserc` instead of writing everything new from scratch.
-- Do not manually edit or manually commit any generated files such as: `patches-list.json`,
-  `patches-bundle.json`, `PATCHES.md`, `CHANGELOG.md`.  These files will be automatically updated by `release.yml`.
-- Do not force push any semantic release commits as that will break all future releases.
-  If you need to fix a broken release, it's always easiest to create a new release instead of 
-  fixing an existing release.
-
-
-## 🤖 AI issue triage
-
-The [Issue triage](.github/workflows/issue_triage.yml) GitHub Action uses a free [OpenRouter](https://openrouter.ai)
-AI model to help with new issues:
-
-- It rewrites titles that do not match the issue text, as `bug:`, `feat:` or `question:`.
-- It closes issues without enough information to act on, and asks the author for the missing details.
-  When the author then edits the issue or replies, it is checked again, and reopened if there is enough
-  information. This happens at most 2 times (`MAX_RECHECKS` in [triage.js](.github/scripts/issue-triage/triage.js)).
-  Issues with logs, screenshots or other attachments are never closed.
-
-### Setup
-
-1. Create an [OpenRouter](https://openrouter.ai) account, then create an [API key](https://openrouter.ai/settings/keys).
-2. In your repo, open Settings > Secrets and variables > Actions, and add the key as a **secret** named `OPENROUTER_API_KEY`.
-3. Check that issues are enabled in Settings > General > Features.
-
-Without the key, no issue is changed and each run only logs a warning. If you do not want AI triage, turn the
-action off in the Actions tab > Issue triage > "..." menu > Disable workflow.
-
-### Options
-
-All are optional repository **variables** (Settings > Secrets and variables > Actions > Variables):
-
-| Variable | Description |
-|---|---|
-| `OPENROUTER_MODEL` | The [model](https://openrouter.ai/models?q=free) to use. To add fallbacks, separate multiple models with commas. The default models are listed in `DEFAULT_MODELS` of [triage.js](.github/scripts/issue-triage/triage.js). |
-| `ISSUE_TRIAGE_MODE` | Set to `dry-run` to only show the planned changes in the summary of each run. The AI is still used. |
-| `ISSUE_TRIAGE_INCLUDE_MAINTAINERS` | Set to `true` to also triage issues of the repo owner, members and collaborators, which are skipped by default. Useful for testing. |
-
-To triage an issue again, such as after a failed run, use Actions > Issue triage > Run workflow.
-
-### Limits and privacy
-
-- OpenRouter [limits free models](https://openrouter.ai/docs/api/reference/limits) to 20 requests per minute and
-  50 per day, or 1000 per day after buying at least $10 of credits. An issue normally uses one request,
-  plus one for each time it is checked again. Failed requests are retried with the fallback models.
-- Free models come and go. If runs start to fail, set `OPENROUTER_MODEL` to another model.
-- The text of issues is sent to OpenRouter and to the provider of the model, which may log it or use it
-  for training. Your OpenRouter [privacy settings](https://openrouter.ai/settings/privacy) must allow the
-  providers of the free models.
-
-
-<!-- The patches end tag is intentionally placed here so the first release will clean up 
-     this readme of all developer instructions above. -->
 <!-- PATCHES_END -->
 
-### 🛠️ Building locally
+## 開発
 
-- Run `./gradlew buildAndroid`
-- The built patches .mpp file is found in `patches/build/libs/patches-*.mpp`
-- Patch the mpp file using [Morphe-Desktop](https://github.com/MorpheApp/morphe-desktop)
-  like any other patch bundle.
+```powershell
+./gradlew build
+```
 
-See the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation) for more information.
+`patches/build/libs/patches-<version>.mpp` ができます。
 
-## 📜 License
+- `patches/`：パッチ本体（Kotlin）。アプリへの差し込みは最小限にしています。
+- `extensions/twitch/`：アプリに追加されるコード（Java）。接続、描画、設定画面などの処理はここにあります。
+- `apk/`、`build/`、`tools/` は Git の管理対象外です。
 
-UserXYZ Patches are licensed under the [GNU General Public License v3.0](LICENSE)
+## ライセンス
+
+[GNU General Public License v3.0](LICENSE)
