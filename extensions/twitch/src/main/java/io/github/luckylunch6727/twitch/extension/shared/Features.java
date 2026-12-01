@@ -17,4 +17,8 @@ public final class Features {
     public static boolean danmaku() {
         return false;
     }
+
+    public static boolean adblock() {
+        return false;
+    }
 }

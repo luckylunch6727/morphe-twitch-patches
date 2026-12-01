@@ -26,4 +26,8 @@ object Constants {
     const val FEATURES_CLASS = "$EXTENSION_PACKAGE/shared/Features;"
     const val THEATRE_HOOKS_CLASS = "$EXTENSION_PACKAGE/theatre/TheatreHooks;"
     const val SETTINGS_MENU_HOOK_CLASS = "$EXTENSION_PACKAGE/settings/SettingsMenuHook;"
+    const val ADBLOCKER_CLASS = "$EXTENSION_PACKAGE/adblock/Adblocker;"
+
+    /** In the package of the video player, see the class for why. */
+    const val ADBLOCK_HTTP_CLIENT_CLASS = "Lcom/amazonaws/ivs/net/MorpheAdblockHttpClient;"
 }

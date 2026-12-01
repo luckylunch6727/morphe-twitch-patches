@@ -28,6 +28,29 @@ public final class Settings {
     public static final IntSetting DANMAKU_AREA = new IntSetting("danmaku_area", 0, 0, 2);
     public static final IntSetting DANMAKU_MAX_COUNT = new IntSetting("danmaku_max_count", 40, 5, 150);
 
+    // Block video ads.
+    public static final String DEFAULT_ADBLOCK_CONFIG_URL =
+            "https://raw.githubusercontent.com/luckylunch6727/morphe-twitch-patches/main/config/adblock.json";
+    public static final BooleanSetting ADBLOCK_ENABLED = new BooleanSetting("adblock_enabled", true);
+    /** Stage 1: get the first playlist through a proxy. Used only if a proxy is set. */
+    public static final BooleanSetting ADBLOCK_STAGE_PROXY = new BooleanSetting("adblock_stage_proxy", true);
+    /** Stage 2: during ads, use the playlist of another player type that has no ads. */
+    public static final BooleanSetting ADBLOCK_STAGE_BACKUP = new BooleanSetting("adblock_stage_backup", true);
+    /** Stage 3: remove the ad segments that are left. */
+    public static final BooleanSetting ADBLOCK_STAGE_STRIP = new BooleanSetting("adblock_stage_strip", true);
+    /** Block the requests that the app makes to the ad servers. */
+    public static final BooleanSetting ADBLOCK_BLOCK_AD_REQUESTS = new BooleanSetting("adblock_block_ad_requests", true);
+    /** 0: URL template with $channel, 1: HTTP proxy (host:port). */
+    public static final IntSetting ADBLOCK_PROXY_TYPE = new IntSetting("adblock_proxy_type", 0, 0, 1);
+    public static final StringSetting ADBLOCK_PROXY = new StringSetting("adblock_proxy", "");
+    /** 0: same quality (wait while ads are removed), 1: lowest quality without ads. */
+    public static final IntSetting ADBLOCK_DURING_ADS = new IntSetting("adblock_during_ads", 0, 0, 1);
+    public static final StringSetting ADBLOCK_CONFIG_URL = new StringSetting("adblock_config_url", DEFAULT_ADBLOCK_CONFIG_URL);
+
+    /** Raw storage, not shown in settings. */
+    public static final StringSetting ADBLOCK_CONFIG_CACHE = new StringSetting("adblock_config_cache", "");
+    public static final LongSetting ADBLOCK_CONFIG_FETCHED_AT = new LongSetting("adblock_config_fetched_at", 0);
+
     private Settings() {
     }
 
@@ -75,6 +98,55 @@ public final class Settings {
             if (p == null) return;
             p.edit().putBoolean(key, value).apply();
             notifyChanged();
+        }
+    }
+
+    public static final class StringSetting {
+        public final String key;
+        public final String defaultValue;
+
+        StringSetting(String key, String defaultValue) {
+            this.key = key;
+            this.defaultValue = defaultValue;
+        }
+
+        public String get() {
+            SharedPreferences p = preferences;
+            String value = p == null ? null : p.getString(key, defaultValue);
+            return value == null ? defaultValue : value;
+        }
+
+        public void set(String value) {
+            setQuietly(value);
+            notifyChanged();
+        }
+
+        /** Saves without calling the change listeners. */
+        public void setQuietly(String value) {
+            SharedPreferences p = preferences;
+            if (p == null) return;
+            p.edit().putString(key, value == null ? "" : value).apply();
+        }
+    }
+
+    public static final class LongSetting {
+        public final String key;
+        public final long defaultValue;
+
+        LongSetting(String key, long defaultValue) {
+            this.key = key;
+            this.defaultValue = defaultValue;
+        }
+
+        public long get() {
+            SharedPreferences p = preferences;
+            return p == null ? defaultValue : p.getLong(key, defaultValue);
+        }
+
+        public void set(long value) {
+            SharedPreferences p = preferences;
+            if (p == null) return;
+            p.edit().putLong(key, value).apply();
         }
     }
 
