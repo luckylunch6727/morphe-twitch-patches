@@ -17,3 +17,14 @@ internal object SettingsMenuRenderFingerprint : Fingerprint(
         resourceLiteral(ResourceType.LAYOUT, "settings_menu_group"),
     ),
 )
+
+/**
+ * `MainSettingsFragmentV2.onCreateView()`. The settings screen built with Compose, used instead of
+ * the older menu. It returns a single ComposeView. The class and method names are not obfuscated.
+ */
+internal object MainSettingsOnCreateViewFingerprint : Fingerprint(
+    definingClass = "Ltv/twitch/android/settings/main/MainSettingsFragmentV2;",
+    name = "onCreateView",
+    returnType = "Landroid/view/View;",
+    parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
+)
