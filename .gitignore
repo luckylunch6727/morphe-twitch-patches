@@ -140,3 +140,4 @@ local.properties
 *.apkm
 *.xapk
 *.apks
+/tools/
