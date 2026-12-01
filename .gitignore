@@ -132,3 +132,12 @@ node_modules/
 # Ignore IDEA files
 .idea/
 local.properties
+
+### This repo
+# Original / patched APKs and decompiled output must never be committed.
+/apk/
+/build/
+*.apkm
+*.xapk
+*.apks
+/tools/

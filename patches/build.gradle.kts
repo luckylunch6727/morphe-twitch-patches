@@ -10,17 +10,16 @@ plugins {
     alias(libs.plugins.animalsniffer)
 }
 
-group = "app.template"
+group = "io.github.luckylunch6727"
 
 patches {
-    // TODO: Update this section with your project details.
     about {
-        name = "UserXYZ Patches"
-        description = "Patches for apps I like"
-        source = "git@github.com:UserXYZ/morphe-patches.git"
-        author = "Awesome dev"
-        contact = "na"
-        website = "na"
+        name = "luckylunch6727 Twitch Patches"
+        description = "Unofficial personal-use patches for Twitch Android"
+        source = "git@github.com:luckylunch6727/morphe-twitch-patches.git"
+        author = "luckylunch6727"
+        contact = "https://github.com/luckylunch6727/morphe-twitch-patches/issues"
+        website = "https://github.com/luckylunch6727/morphe-twitch-patches"
         license = "GPLv3"
     }
 }
