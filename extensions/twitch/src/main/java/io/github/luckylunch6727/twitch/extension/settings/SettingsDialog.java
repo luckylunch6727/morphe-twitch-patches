@@ -1,11 +1,16 @@
 package io.github.luckylunch6727.twitch.extension.settings;
 
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -13,7 +18,13 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import io.github.luckylunch6727.twitch.extension.adblock.AdblockConfig;
+import io.github.luckylunch6727.twitch.extension.adblock.AdblockLog;
 import io.github.luckylunch6727.twitch.extension.shared.Features;
 import io.github.luckylunch6727.twitch.extension.shared.Logger;
 import io.github.luckylunch6727.twitch.extension.shared.Settings;
@@ -37,6 +48,8 @@ public final class SettingsDialog {
             content.setPadding(padding, Utils.dp(context, 8), padding, Utils.dp(context, 8));
 
             boolean any = false;
+            // Text fields are saved when the dialog closes.
+            List<Runnable> onClose = new ArrayList<>();
 
             if (Features.hideLandscapeChat()) {
                 any = true;
@@ -66,6 +79,11 @@ public final class SettingsDialog {
                 addSlider(content, str("最大同時表示数", "Max messages on screen"), "", Settings.DANMAKU_MAX_COUNT);
             }
 
+            if (Features.adblock()) {
+                any = true;
+                addAdblockSection(content, onClose);
+            }
+
             if (!any) {
                 addDescription(content, str("このパッチ集の機能が1つも適用されていません。",
                         "No feature of this patch bundle is applied."));
@@ -78,10 +96,152 @@ public final class SettingsDialog {
                     .setTitle(str("Morphe Twitch パッチ", "Morphe Twitch patches"))
                     .setView(scroll)
                     .setPositiveButton(str("閉じる", "Close"), null)
+                    .setOnDismissListener(dialog -> {
+                        for (Runnable runnable : onClose) {
+                            try {
+                                runnable.run();
+                            } catch (Throwable t) {
+                                Logger.e("Could not save a setting", t);
+                            }
+                        }
+                    })
                     .show();
         } catch (Throwable t) {
             Logger.e("Could not show settings", t);
         }
+    }
+
+    private static void addAdblockSection(LinearLayout content, List<Runnable> onClose) {
+        addHeader(content, str("広告ブロック", "Ad blocking"));
+        addSwitch(content, str("動画広告をブロックする", "Block video ads"),
+                str("配信の再生リストから広告を取り除きます。広告が始まると、広告のない再生リストに切り替えます。",
+                        "Removes ads from the playlists of streams. When ads start, switches to a playlist without ads."),
+                Settings.ADBLOCK_ENABLED);
+
+        addSwitch(content, str("段階1: プロキシ", "Stage 1: proxy"),
+                str("最初の再生リストをプロキシ経由で取得します。プロキシが未設定なら何もしません。",
+                        "Loads the first playlist through a proxy. Does nothing without a proxy."),
+                Settings.ADBLOCK_STAGE_PROXY);
+        addChoice(content, str("プロキシの種類", "Proxy type"), Settings.ADBLOCK_PROXY_TYPE, new String[]{
+                str("URLテンプレート", "URL template"),
+                str("HTTPプロキシ", "HTTP proxy"),
+        }, true);
+        addTextField(content, str("プロキシ", "Proxy"),
+                str("URLテンプレートは $channel をチャンネル名に置き換えます (例: https://example.com/playlist/$channel.m3u8)。"
+                                + "HTTPプロキシは host:port の形式です。プロキシの運営者には視聴しているチャンネルが分かります。",
+                        "A URL template has $channel replaced by the channel name (e.g. https://example.com/playlist/$channel.m3u8). "
+                                + "An HTTP proxy is host:port. The proxy operator can see which channel you watch."),
+                Settings.ADBLOCK_PROXY.get(), InputType.TYPE_TEXT_VARIATION_URI,
+                value -> Settings.ADBLOCK_PROXY.set(value.trim()), onClose);
+
+        addSwitch(content, str("段階2: 広告のない再生リスト", "Stage 2: playlist without ads"),
+                str("広告の間だけ、別のプレイヤー種別で取得した再生リストを使います。",
+                        "During ads, uses a playlist loaded as another player type."),
+                Settings.ADBLOCK_STAGE_BACKUP);
+        addSwitch(content, str("段階3: 広告部分を取り除く", "Stage 3: remove ad segments"),
+                str("それでも残った広告部分を取り除きます。広告の間は映像が止まることがあります。",
+                        "Removes the ad segments that are still there. The video may pause during ads."),
+                Settings.ADBLOCK_STAGE_STRIP);
+        addChoice(content, str("広告の間の画質", "Quality during ads"), Settings.ADBLOCK_DURING_ADS, new String[]{
+                str("同じ画質", "Same quality"),
+                str("低画質 (切り替えが速い)", "Low quality (faster to switch)"),
+        }, true);
+        addSwitch(content, str("広告の通信をブロックする", "Block ad requests"),
+                str("広告サーバー (edge.ads.twitch.tv) への通信を止めます。変更はアプリの再起動後に反映されます。",
+                        "Stops requests to the ad server (edge.ads.twitch.tv). Takes effect after restarting the app."),
+                Settings.ADBLOCK_BLOCK_AD_REQUESTS);
+
+        String oldConfigUrl = Settings.ADBLOCK_CONFIG_URL.get();
+        addTextField(content, str("リモート設定のURL", "Remote config URL"),
+                str("広告の検出方法などを、パッチを作り直さずに更新するための設定ファイルです。空にすると既定のURLに戻ります。",
+                        "Config file that updates how ads are found without a new patch. Empty restores the default URL."),
+                oldConfigUrl, InputType.TYPE_TEXT_VARIATION_URI, value -> {
+                    String url = value.trim();
+                    if (url.isEmpty()) url = Settings.DEFAULT_ADBLOCK_CONFIG_URL;
+                    if (url.equals(oldConfigUrl)) return;
+                    Settings.ADBLOCK_CONFIG_URL.set(url);
+                    AdblockConfig.reset();
+                    refreshConfigInBackground();
+                }, onClose);
+
+        LinearLayout buttons = new LinearLayout(content.getContext());
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        addButton(buttons, str("デバッグログ", "Debug log"), view -> showLog(view.getContext()));
+        addButton(buttons, str("設定を今すぐ更新", "Update config now"), view -> {
+            refreshConfigInBackground();
+            Toast.makeText(view.getContext(), str("更新しています。結果はデバッグログで確認できます。",
+                    "Updating. See the debug log for the result."), Toast.LENGTH_SHORT).show();
+        });
+        content.addView(buttons, matchWidth());
+        addDescription(content, str("デバッグログには回数とエラーの種類だけを記録します。通信の内容や個人情報は記録しません。",
+                "The debug log records only counts and error types, never request contents or personal data."));
+    }
+
+    private static void refreshConfigInBackground() {
+        Thread thread = new Thread(AdblockConfig::refresh, "MorpheTwitch-Config");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void showLog(Context context) {
+        try {
+            TextView text = new TextView(context);
+            text.setText(AdblockLog.dump());
+            text.setTextIsSelectable(true);
+            text.setTypeface(Typeface.MONOSPACE);
+            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            int padding = Utils.dp(context, 16);
+            text.setPadding(padding, padding, padding, padding);
+            ScrollView scroll = new ScrollView(context);
+            scroll.addView(text);
+
+            new AlertDialog.Builder(context)
+                    .setTitle(str("広告ブロックのデバッグログ", "Ad blocking debug log"))
+                    .setView(scroll)
+                    .setPositiveButton(str("コピー", "Copy"), (dialog, which) -> {
+                        ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Morphe Twitch adblock log", AdblockLog.dump()));
+                            Toast.makeText(context, str("コピーしました", "Copied"), Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNeutralButton(str("消去", "Clear"), (dialog, which) -> AdblockLog.clear())
+                    .setNegativeButton(str("閉じる", "Close"), null)
+                    .show();
+        } catch (Throwable t) {
+            Logger.e("Could not show the debug log", t);
+        }
+    }
+
+    private interface TextSaver {
+        void save(String value);
+    }
+
+    private static void addTextField(LinearLayout parent, String title, String description, String value,
+                                     int variation, TextSaver saver, List<Runnable> onClose) {
+        Context context = parent.getContext();
+        TextView label = new TextView(context);
+        label.setText(title);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        label.setPadding(0, Utils.dp(context, 8), 0, 0);
+        parent.addView(label);
+
+        EditText field = new EditText(context);
+        field.setSingleLine(true);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | variation);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        field.setText(value);
+        parent.addView(field, matchWidth());
+        onClose.add(() -> saver.save(field.getText().toString()));
+        if (description != null) addDescription(parent, description);
+    }
+
+    private static void addButton(LinearLayout parent, String text, View.OnClickListener listener) {
+        Button button = new Button(parent.getContext());
+        button.setText(text);
+        button.setAllCaps(false);
+        button.setOnClickListener(listener);
+        parent.addView(button, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
     }
 
     private static void addHeader(LinearLayout parent, String text) {
@@ -147,6 +307,11 @@ public final class SettingsDialog {
     }
 
     private static void addChoice(LinearLayout parent, String title, Settings.IntSetting setting, String[] labels) {
+        addChoice(parent, title, setting, labels, false);
+    }
+
+    private static void addChoice(LinearLayout parent, String title, Settings.IntSetting setting, String[] labels,
+                                  boolean vertical) {
         Context context = parent.getContext();
         TextView label = new TextView(context);
         label.setText(title);
@@ -155,7 +320,7 @@ public final class SettingsDialog {
         parent.addView(label);
 
         RadioGroup group = new RadioGroup(context);
-        group.setOrientation(RadioGroup.HORIZONTAL);
+        group.setOrientation(vertical ? RadioGroup.VERTICAL : RadioGroup.HORIZONTAL);
         for (int i = 0; i < labels.length; i++) {
             RadioButton button = new RadioButton(context);
             button.setId(View.generateViewId());
