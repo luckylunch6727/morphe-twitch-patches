@@ -68,11 +68,17 @@ final class TwitchIrcClient {
         thread.start();
     }
 
-    /** Disconnects and stops reconnecting. Safe to call from any thread, more than once. */
+    /**
+     * Disconnects and stops reconnecting. Safe to call from any thread, more than once.
+     * Closing a TLS socket sends data, which Android does not allow on the main thread,
+     * so the socket is closed on a short-lived background thread.
+     */
     void close() {
         closed = true;
-        closeSocket();
         thread.interrupt();
+        Thread closer = new Thread(this::closeSocket, "MorpheTwitch-Danmaku-close");
+        closer.setDaemon(true);
+        closer.start();
     }
 
     private void run() {

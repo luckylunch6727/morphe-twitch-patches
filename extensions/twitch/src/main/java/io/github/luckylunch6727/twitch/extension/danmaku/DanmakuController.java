@@ -45,6 +45,15 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
     private TwitchIrcClient client;
     private boolean polling;
     private boolean listeningToSettings;
+    private String lastStopReason;
+    private String lastChannelLog;
+    private int deliveredCount;
+    private boolean disconnectScheduled;
+    private final Runnable delayedDisconnect = () -> {
+        disconnectScheduled = false;
+        disconnect();
+    };
+    private static final long DISCONNECT_GRACE_MS = 2_000;
 
     private DanmakuController() {
     }
@@ -55,6 +64,7 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
 
     public void onTheatreViewCreated(Object fragment) {
         boolean live = fragment != null && fragment.getClass().getName().endsWith("$Live");
+        Logger.d("Theatre view created: " + (fragment == null ? "null" : fragment.getClass().getName()));
         fragmentRef = live ? new WeakReference<>(fragment) : null;
         if (!live) detachView();
         update();
@@ -79,7 +89,11 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
             return;
         }
         View pane = Utils.findViewByName(root, "player_pane");
-        if (pane instanceof ViewGroup) attachView((ViewGroup) pane);
+        if (pane instanceof ViewGroup) {
+            attachView((ViewGroup) pane);
+        } else {
+            Logger.w("Danmaku: player_pane not found or not a ViewGroup: " + pane);
+        }
         update();
     }
 
@@ -147,16 +161,50 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
     private void update() {
         try {
             String channel = shouldRun() ? channelName(currentFragment()) : null;
+            if ("".equals(lastStopReason)) {
+                String channelLog = channel == null ? "unknown" : channel;
+                if (!channelLog.equals(lastChannelLog)) {
+                    lastChannelLog = channelLog;
+                    Logger.d("Danmaku channel: " + channelLog);
+                }
+            }
             if (channel == null) {
-                disconnect();
-            } else if (client == null || !client.getChannel().equals(channel)) {
-                disconnect();
-                connect(channel);
+                if (client != null) {
+                    DanmakuView overlay = view;
+                    if (overlay != null) overlay.clear();
+                    if (isPermanentStop(lastStopReason)) {
+                        disconnect();
+                    } else if (!disconnectScheduled) {
+                        // Rotating the screen passes through short states (such as a small player)
+                        // that would otherwise disconnect and reconnect every time.
+                        disconnectScheduled = true;
+                        handler.postDelayed(delayedDisconnect, DISCONNECT_GRACE_MS);
+                    }
+                }
+            } else {
+                cancelDelayedDisconnect();
+                if (client == null || !client.getChannel().equals(channel)) {
+                    disconnect();
+                    connect(channel);
+                }
             }
             setPolling(view != null && currentFragment() != null);
         } catch (Throwable t) {
             Logger.e("Danmaku update failed", t);
             disconnect();
+        }
+    }
+
+    /** Stops that disconnect right away: leaving the player or turning danmaku off. */
+    private static boolean isPermanentStop(String reason) {
+        return "no live theatre".equals(reason) || "no overlay view".equals(reason)
+                || "disabled in settings".equals(reason);
+    }
+
+    private void cancelDelayedDisconnect() {
+        if (disconnectScheduled) {
+            disconnectScheduled = false;
+            handler.removeCallbacks(delayedDisconnect);
         }
     }
 
@@ -176,22 +224,39 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
     }
 
     private boolean shouldRun() {
-        DanmakuView overlay = view;
-        if (overlay == null || currentFragment() == null) return false;
-        if (!Settings.DANMAKU_ENABLED.get()) return false;
-        if (isPortrait && !Settings.DANMAKU_IN_PORTRAIT.get()) return false;
-        if (!overlay.isAttachedToWindow() || overlay.getWindowVisibility() != View.VISIBLE || !overlay.isShown()) {
-            return false;
+        String reason = stopReason();
+        if (!reason.equals(lastStopReason)) {
+            lastStopReason = reason;
+            Logger.d("Danmaku state: " + (reason.isEmpty() ? "running" : "stopped (" + reason + ")"));
         }
+        return reason.isEmpty();
+    }
+
+    /** @return Why danmaku must not run now, or an empty string if it can run. */
+    private String stopReason() {
+        DanmakuView overlay = view;
+        if (currentFragment() == null) return "no live theatre";
+        if (overlay == null) return "no overlay view";
+        if (!Settings.DANMAKU_ENABLED.get()) return "disabled in settings";
+        if (isPortrait && !Settings.DANMAKU_IN_PORTRAIT.get()) return "portrait";
+        if (!overlay.isAttachedToWindow()) return "not attached";
+        if (overlay.getWindowVisibility() != View.VISIBLE) return "window not visible";
+        if (!overlay.isShown()) return "overlay not shown";
         Activity activity = Utils.findActivity(overlay.getContext());
-        if (activity == null || activity.isFinishing()) return false;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode()) return false;
+        if (activity == null || activity.isFinishing()) return "no activity";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode()) {
+            return "picture-in-picture";
+        }
         int screenWidth = overlay.getResources().getDisplayMetrics().widthPixels;
-        return overlay.getWidth() >= screenWidth * MIN_PLAYER_WIDTH_RATIO;
+        if (overlay.getWidth() < screenWidth * MIN_PLAYER_WIDTH_RATIO) {
+            return "small player " + overlay.getWidth() + "/" + screenWidth;
+        }
+        return "";
     }
 
     private void connect(String channel) {
         Logger.d("Danmaku connecting to #" + channel);
+        deliveredCount = 0;
         TwitchIrcClient newClient = new TwitchIrcClient(channel, text -> handler.post(() -> deliver(channel, text)));
         client = newClient;
         newClient.start();
@@ -201,7 +266,11 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
         TwitchIrcClient current = client;
         DanmakuView overlay = view;
         if (current == null || overlay == null || !current.getChannel().equals(channel)) return;
+        if (!"".equals(lastStopReason)) return; // Waiting for the delayed disconnect.
         try {
+            if (++deliveredCount == 1) {
+                Logger.d("Danmaku first message shown, overlay " + overlay.getWidth() + "x" + overlay.getHeight());
+            }
             overlay.addMessage(text);
         } catch (Throwable t) {
             Logger.e("Danmaku draw failed", t);
@@ -209,6 +278,7 @@ public final class DanmakuController implements DanmakuView.WindowStateListener 
     }
 
     private void disconnect() {
+        cancelDelayedDisconnect();
         TwitchIrcClient old = client;
         client = null;
         if (old != null) {

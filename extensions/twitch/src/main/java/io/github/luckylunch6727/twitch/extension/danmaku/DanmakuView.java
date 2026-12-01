@@ -30,8 +30,12 @@ final class DanmakuView extends View implements Choreographer.FrameCallback {
         void onWindowStateChanged();
     }
 
-    /** Seconds a message takes to cross the whole view at 100% speed. */
-    private static final float BASE_CROSS_SECONDS = 8f;
+    /**
+     * Speed at 100%, in dp per second. A fixed distance per second, so messages move at the same
+     * speed in portrait and landscape (a 360dp wide portrait player takes about 3.6 seconds to cross,
+     * a 750dp wide landscape player about 7.5 seconds).
+     */
+    private static final float BASE_SPEED_DP_PER_SECOND = 100f;
     private static final int MAX_PENDING = 30;
     private static final int MAX_TEXT_LENGTH = 100;
 
@@ -167,7 +171,7 @@ final class DanmakuView extends View implements Choreographer.FrameCallback {
         lastFrameNanos = frameTimeNanos;
         seconds = Math.min(seconds, 0.1f);
 
-        float speed = getWidth() / BASE_CROSS_SECONDS * speedFactor;
+        float speed = Utils.dp(getContext(), BASE_SPEED_DP_PER_SECOND) * speedFactor;
         for (int i = items.size() - 1; i >= 0; i--) {
             Item item = items.get(i);
             item.x -= speed * seconds;
