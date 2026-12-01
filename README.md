@@ -120,11 +120,11 @@ macOS / Linux では `./scripts/patch-and-install.sh` を使います。
 ## パッチ一覧
 
 <!-- PATCHES_START -->
+> **[v1.0.0-dev.1](https://github.com/luckylunch6727/morphe-twitch-patches/releases/tag/v1.0.0-dev.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**3 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
-<!-- このセクションは release.yml がリリースを作るときに自動で書き換えます。手で編集しないでください。 -->
-
-最初のリリースを作ると、ここにパッチの一覧が表示されます。
-
+| # | App | Patches | Version | Package |
+|---|---|---|---|---|
+| 1 | [**Twitch**](PATCHES.md#twitch-tvtwitchandroidapp) | 3 | `32.3.0` | [`tv.twitch.android.app`](https://play.google.com/store/apps/details?id=tv.twitch.android.app) |
 <!-- PATCHES_END -->
 
 ## 開発
