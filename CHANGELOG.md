@@ -1,3 +1,9 @@
+## [1.0.0-dev.3](https://github.com/luckylunch6727/morphe-twitch-patches/compare/v1.0.0-dev.2...v1.0.0-dev.3) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* **adblock:** share segment numbers across qualities of a stream ([f32fef8](https://github.com/luckylunch6727/morphe-twitch-patches/commit/f32fef8a08cfc28642decd4e1270e32e3ea5fc5c))
+
 ## [1.0.0-dev.2](https://github.com/luckylunch6727/morphe-twitch-patches/compare/v1.0.0-dev.1...v1.0.0-dev.2) (2026-12-01)
 
 ### ✨ New Features
