@@ -1,3 +1,9 @@
+## [1.0.0-dev.2](https://github.com/luckylunch6727/morphe-twitch-patches/compare/v1.0.0-dev.1...v1.0.0-dev.2) (2026-12-01)
+
+### ✨ New Features
+
+* Spoiler protection ([46a7b89](https://github.com/luckylunch6727/morphe-twitch-patches/commit/46a7b89e70e9baeef6f9fafcbdeabc576fdb7d55))
+
 ## 1.0.0-dev.1 (2026-12-01)
 
 ### ✨ New Features
