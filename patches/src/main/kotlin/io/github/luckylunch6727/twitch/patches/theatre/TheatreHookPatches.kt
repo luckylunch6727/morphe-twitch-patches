@@ -3,31 +3,64 @@ package io.github.luckylunch6727.twitch.patches.theatre
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.addMethod
 import app.morphe.patcher.util.getReference
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import io.github.luckylunch6727.twitch.patches.shared.Constants.THEATRE_HOOKS_CLASS
 import io.github.luckylunch6727.twitch.patches.shared.sharedExtensionPatch
 
 private const val BASE_VIEW_DELEGATE_CLASS = "Ltv/twitch/android/core/mvp/viewdelegate/BaseViewDelegate;"
-private const val VIEW_DELEGATE_STATE_CLASS = "Ltv/twitch/android/core/mvp/viewdelegate/ViewDelegateState;"
 
 /** `isPortrait` field of `TheatreViewState`, such as `Ldd40;->a:Z`. */
 internal fun BytecodePatchContext.theatreIsPortraitField(): FieldReference =
     TheatreViewStateToStringFingerprint.instructionMatches[1].fieldReference
 
 /**
+ * Opens streams in the native theatre instead of the React Native theatre.
+ * The other hooks of this file are in the native theatre, so they do nothing in the RN theatre.
+ * The app already falls back to the native theatre when RN is not available, so this uses that path.
+ */
+val nativeTheatrePatch = bytecodePatch {
+    dependsOn(sharedExtensionPatch)
+
+    execute {
+        RNTheatreRouteDecisionFingerprint.method.apply {
+            val decisionType = RNTheatreRouteDecisionFingerprint.originalMethod.returnType
+            // The method has no free registers, so replace the value where it is loaded:
+            // sget-object vX, RNTheatreRouteDecision->Route; return-object vX
+            val loadIndex = implementation!!.instructions.indexOfFirst { instruction ->
+                instruction.opcode == Opcode.SGET_OBJECT &&
+                    instruction.getReference<FieldReference>()?.let {
+                        it.definingClass == decisionType && it.name == "Route"
+                    } == true
+            }
+            if (loadIndex < 0) throw PatchException("RNTheatreRouteDecision.Route not found")
+            val register = getInstruction<OneRegisterInstruction>(loadIndex).registerA
+
+            addInstructions(
+                loadIndex + 1,
+                """
+                    invoke-static { v$register }, $THEATRE_HOOKS_CLASS->rnTheatreRoute(Ljava/lang/Enum;)Ljava/lang/Enum;
+                    move-result-object v$register
+                    check-cast v$register, $decisionType
+                """,
+            )
+        }
+    }
+}
+
+/**
  * Calls `TheatreHooks.afterRender(View root, boolean isPortrait)` every time the theatre is rendered.
  * The call is added to the bridge method that the presenter calls, right after the real render method.
  */
 val theatreRenderHookPatch = bytecodePatch {
-    dependsOn(sharedExtensionPatch)
+    dependsOn(sharedExtensionPatch, nativeTheatrePatch)
 
     execute {
         val isPortraitField = theatreIsPortraitField()
@@ -52,29 +85,21 @@ val theatreRenderHookPatch = bytecodePatch {
             """,
         )
 
-        // Bridge method: v(ViewDelegateState) { check-cast; invoke-virtual render; return-void }
-        val bridge = delegateClass.methods.singleOrNull { method ->
-            method.parameterTypes.map { it.toString() } == listOf(VIEW_DELEGATE_STATE_CLASS) &&
-                method.implementation?.instructions?.any { instruction ->
-                    instruction.opcode == Opcode.INVOKE_VIRTUAL &&
-                        instruction.getReference<MethodReference>()?.let {
-                            it.name == renderMethod.name && it.parameterTypes.map { p -> p.toString() } == listOf(stateType)
-                        } == true
-                } == true
-        } ?: throw PatchException("Theatre render bridge method not found")
+        // The presenter calls the render method directly, not only through the
+        // ViewDelegateState bridge, so call the helper at every return of the render method.
+        // The method never writes p0 and p1. A return-void is replaced (not inserted before),
+        // so branches that jump to it also reach the helper.
+        TheatreRenderFingerprint.method.apply {
+            val returnIndices = implementation!!.instructions.withIndex()
+                .filter { it.value.opcode == Opcode.RETURN_VOID }
+                .map { it.index }
+            if (returnIndices.isEmpty()) throw PatchException("Theatre render method has no return-void")
+            if (renderMethod.parameterTypes.size != 1) throw PatchException("Unexpected render method parameters")
 
-        bridge.apply {
-            val instructions = implementation!!.instructions.toList()
-            val callIndex = instructions.indexOfFirst { instruction ->
-                instruction.opcode == Opcode.INVOKE_VIRTUAL &&
-                    instruction.getReference<MethodReference>()?.name == renderMethod.name
+            returnIndices.asReversed().forEach { index ->
+                replaceInstruction(index, "invoke-virtual/range { p0 .. p1 }, $helper")
+                addInstruction(index + 1, "return-void")
             }
-            val call = getInstruction<FiveRegisterInstruction>(callIndex)
-            // The same registers hold the delegate and the state that were passed to the render method.
-            addInstruction(
-                callIndex + 1,
-                "invoke-virtual { v${call.registerC}, v${call.registerD} }, $helper",
-            )
         }
     }
 }
@@ -83,7 +108,7 @@ val theatreRenderHookPatch = bytecodePatch {
  * Calls `TheatreHooks.onTheatreViewCreated(fragment, view)` and `onTheatreViewDestroyed(fragment)`.
  */
 val theatreFragmentHookPatch = bytecodePatch {
-    dependsOn(sharedExtensionPatch)
+    dependsOn(sharedExtensionPatch, nativeTheatrePatch)
 
     execute {
         TheatreFragmentOnViewCreatedFingerprint.method.addInstructions(

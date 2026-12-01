@@ -17,6 +17,26 @@ public final class TheatreHooks {
     }
 
     /**
+     * Injection point. Called when the app decided to open a stream in the React Native theatre.
+     * The other hooks are in the native theatre, so the stream is sent there instead.
+     *
+     * @param route The value {@code RNTheatreRouteDecision.Route}.
+     * @return A refusal, so the app falls back to the native theatre, or the given value.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Enum<?> rnTheatreRoute(Enum<?> route) {
+        try {
+            if (route != null && (Features.hideLandscapeChat() || Features.danmaku())) {
+                Logger.d("Opening the stream in the native theatre instead of the React Native theatre");
+                return Enum.valueOf((Class) route.getDeclaringClass(), "RefuseUltralightUnsupported");
+            }
+        } catch (Throwable t) {
+            Logger.e("rnTheatreRoute failed", t);
+        }
+        return route;
+    }
+
+    /**
      * Injection point. Called while rendering the theatre, with the orientation of the rendered state.
      *
      * @return If the chat must be rendered as hidden.

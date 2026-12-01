@@ -76,7 +76,18 @@ internal object PlayerOverlayChatModeButtonFingerprint : Fingerprint(
     ),
 )
 
-private const val THEATRE_FRAGMENT_CLASS = "Ltv/twitch/android/feature/theatre/TheatreModeFragment;"
+/**
+ * `RNTheatreRouteDecisionKt.rnTheatreRouteDecision()`. Decides if a stream opens in the React Native
+ * theatre (`Route`) or in the native theatre (any `Refuse...` value). Both the RN feed and the
+ * native launcher ask this function. The class and method names are not obfuscated.
+ */
+internal object RNTheatreRouteDecisionFingerprint : Fingerprint(
+    definingClass = "Ltv/twitch/android/feature/discovery/feed/rn/theatre/RNTheatreRouteDecisionKt;",
+    name = "rnTheatreRouteDecision",
+    returnType = "Ltv/twitch/android/feature/discovery/feed/rn/theatre/RNTheatreRouteDecision;",
+)
+
+private const val THEATRE_FRAGMENT_CLASS ="Ltv/twitch/android/feature/theatre/TheatreModeFragment;"
 
 /** `TheatreModeFragment.onViewCreated()`. The class and method names are not obfuscated. */
 internal object TheatreFragmentOnViewCreatedFingerprint : Fingerprint(
