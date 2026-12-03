@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/luckylunch6727/morphe-twitch-patches/compare/v1.0.0...v1.0.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* hide ad markers from the player and make catch-up gentler ([e7eb340](https://github.com/luckylunch6727/morphe-twitch-patches/commit/e7eb3402781d3b061c2b38d8d28032c8ad9d5d5f))
+
 ## [1.0.1-dev.1](https://github.com/luckylunch6727/morphe-twitch-patches/compare/v1.0.0...v1.0.1-dev.1) (2026-12-03)
 
 ### 🐛 Bug Fixes
