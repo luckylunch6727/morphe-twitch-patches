@@ -57,7 +57,7 @@ Twitch アプリの「設定」メニューの一番下に **「Morphe Twitch �
 | 最大同時表示数 | 40（5〜150） |
 | 遅れたら少し速く再生して追いつく | オン |
 | 目標の遅れ | 4秒（2〜20） |
-| 追いつくときの速度 | 110%（105〜150） |
+| 追いつくときの速度 | 108%（103〜125） |
 | 遅れをバッジで表示する | オン |
 | 遅れが大きい間は弾幕を止める | オン（弾幕チャットを適用したとき） |
 | 弾幕を止める遅れ | 10秒（5〜60） |
@@ -136,7 +136,7 @@ macOS / Linux では `./scripts/patch-and-install.sh` を使います。
 ## パッチ一覧
 
 <!-- PATCHES_START -->
-> **[v1.0.0](https://github.com/luckylunch6727/morphe-twitch-patches/releases/tag/v1.0.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**4 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.0.1-dev.1](https://github.com/luckylunch6727/morphe-twitch-patches/releases/tag/v1.0.1-dev.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`dev`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**4 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|

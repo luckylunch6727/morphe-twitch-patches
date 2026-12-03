@@ -40,15 +40,22 @@ public final class LatencyGuard {
     private static final LatencyGuard INSTANCE = new LatencyGuard();
 
     private static final long TICK_MS = 1000;
-    /** Start catching up this much above the target. */
+    /** Start catching up this much above the target... */
     private static final long START_ABOVE_TARGET_MS = 1500;
+    /** ...for this many ticks in a row, so short jumps of the delay do not start it. */
+    private static final int START_AFTER_TICKS = 5;
     /** Stop catching up this close to the target. */
     private static final long STOP_ABOVE_TARGET_MS = 300;
-    /** Video that must be loaded ahead to play faster, so it does not run out. */
-    private static final long MIN_BUFFER_TO_START_MS = 1500;
-    private static final long MIN_BUFFER_TO_CONTINUE_MS = 700;
+    /**
+     * Video that must be loaded ahead to play faster. Playing faster empties this buffer, and an
+     * empty buffer stops the sound and the video for about half a second, so keep a wide margin.
+     */
+    private static final long MIN_BUFFER_TO_START_MS = 2500;
+    private static final long MIN_BUFFER_TO_CONTINUE_MS = 1500;
     /** Wait after the video was about to run out before trying again. */
-    private static final long LOW_BUFFER_COOLDOWN_MS = 20_000;
+    private static final long LOW_BUFFER_COOLDOWN_MS = 60_000;
+    /** Wait after catching up before trying again, so the speed does not change too often. */
+    private static final long CAUGHT_UP_COOLDOWN_MS = 30_000;
     /** Danmaku starts again this much below the pause threshold. */
     private static final long DANMAKU_RESUME_BELOW_MS = 2000;
     /** Values above this are not a live stream (such as a replay). */
@@ -65,6 +72,7 @@ public final class LatencyGuard {
 
     private WeakReference<Player> speedingPlayer;
     private long cooldownUntil;
+    private int ticksAboveTarget;
     private volatile boolean danmakuPaused;
     private long lastLatencyMs = -1;
 
@@ -147,18 +155,25 @@ public final class LatencyGuard {
         while (players.size() > 8) players.remove(0);
     }
 
-    /** The newest player that is playing. The theatre player is created after the feed previews. */
+    /**
+     * The player of the stream being watched: the newest one that is playing with sound.
+     * The app also keeps muted players playing, such as the next stream it loads in advance,
+     * so a muted one is used only when no player has sound.
+     */
     private Player activePlayer() {
+        Player muted = null;
         for (int i = players.size() - 1; i >= 0; i--) {
             Player player = players.get(i).get();
             if (player == null) continue;
             try {
-                if (player.getState() == Player.State.PLAYING) return player;
+                if (player.getState() != Player.State.PLAYING) continue;
+                if (!player.isMuted()) return player;
+                if (muted == null) muted = player;
             } catch (Throwable t) {
                 // Released player.
             }
         }
-        return null;
+        return muted;
     }
 
     private void startTicking() {
@@ -210,21 +225,27 @@ public final class LatencyGuard {
         Player speeding = speedingPlayer == null ? null : speedingPlayer.get();
         if (speeding != null && speeding != player) resetSpeed("player changed");
         if (!valid || !Settings.LATENCY_CATCH_UP.get()) {
+            ticksAboveTarget = 0;
             resetSpeed(valid ? "disabled" : "no latency");
         } else {
             long target = Settings.LATENCY_TARGET_SECONDS.get() * 1000L;
             long now = System.currentTimeMillis();
             if (speedingPlayer == null) {
-                boolean enoughBuffer = buffered < 0 || buffered >= MIN_BUFFER_TO_START_MS;
-                if (latency > target + START_ABOVE_TARGET_MS && enoughBuffer && now >= cooldownUntil) {
+                ticksAboveTarget = latency > target + START_ABOVE_TARGET_MS ? ticksAboveTarget + 1 : 0;
+                // An unknown buffer is not enough: playing faster could empty it.
+                boolean enoughBuffer = buffered >= MIN_BUFFER_TO_START_MS;
+                if (ticksAboveTarget >= START_AFTER_TICKS && enoughBuffer && now >= cooldownUntil) {
                     float rate = Settings.LATENCY_SPEED_PERCENT.get() / 100f;
                     player.setPlaybackRate(rate);
                     speedingPlayer = new WeakReference<>(player);
-                    Logger.d("Spoiler protection: catching up from " + latency + " ms at " + rate + "x");
+                    ticksAboveTarget = 0;
+                    Logger.d("Spoiler protection: catching up from " + latency + " ms at " + rate + "x"
+                            + ", buffered ahead " + buffered + " ms");
                 }
             } else if (latency <= target + STOP_ABOVE_TARGET_MS) {
+                cooldownUntil = now + CAUGHT_UP_COOLDOWN_MS;
                 resetSpeed("caught up at " + latency + " ms");
-            } else if (buffered >= 0 && buffered < MIN_BUFFER_TO_CONTINUE_MS) {
+            } else if (buffered < MIN_BUFFER_TO_CONTINUE_MS) {
                 cooldownUntil = now + LOW_BUFFER_COOLDOWN_MS;
                 resetSpeed("little video loaded ahead (" + buffered + " ms)");
             }

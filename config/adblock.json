@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "backupPlayerTypes": ["embed", "popout", "autoplay", "site"],
   "backupPlatform": "web",
   "gqlUrl": "https://gql.twitch.tv/gql",
@@ -16,7 +16,7 @@
     "supported_codecs": "avc1",
     "cdm": "wv"
   },
-  "adSignifiers": ["stitched-ad", "X-TV-TWITCH-AD"],
+  "adSignifiers": ["stitched-ad", "X-TV-TWITCH-AD", "twitch-ad-quartile", "twitch-maf-ad", "pbyp-preflight"],
   "liveSegmentTitle": "live",
   "blockedHosts": ["edge.ads.twitch.tv"],
   "backupCacheSeconds": 600,
