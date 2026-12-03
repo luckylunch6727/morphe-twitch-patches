@@ -20,5 +20,7 @@ public interface Player {
 
     State getState();
 
+    boolean isMuted();
+
     void setPlaybackRate(float rate);
 }

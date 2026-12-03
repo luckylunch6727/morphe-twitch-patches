@@ -73,7 +73,8 @@ public final class AdblockConfig {
         usherUrl = usher != null && usher.startsWith("https://") && usher.contains("$channel")
                 ? usher : "https://usher.ttvnw.net/api/channel/hls/$channel.m3u8";
         usherParams = stringMap(j.optJSONObject("usherParams"));
-        adSignifiers = stringList(j, "adSignifiers", "stitched-ad", "X-TV-TWITCH-AD");
+        adSignifiers = stringList(j, "adSignifiers", "stitched-ad", "X-TV-TWITCH-AD", "twitch-ad-quartile",
+                "twitch-maf-ad", "pbyp-preflight");
         liveSegmentTitle = j.optString("liveSegmentTitle", "live");
         blockedHosts = stringList(j, "blockedHosts", "edge.ads.twitch.tv");
         backupCacheMs = Math.max(60, j.optLong("backupCacheSeconds", 600)) * 1000L;

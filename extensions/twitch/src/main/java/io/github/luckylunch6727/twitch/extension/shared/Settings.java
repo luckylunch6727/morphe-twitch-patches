@@ -32,7 +32,7 @@ public final class Settings {
     /** Plays a little faster while the stream is behind, until it is close to live again. */
     public static final BooleanSetting LATENCY_CATCH_UP = new BooleanSetting("latency_catch_up", true);
     public static final IntSetting LATENCY_TARGET_SECONDS = new IntSetting("latency_target_seconds", 4, 2, 20);
-    public static final IntSetting LATENCY_SPEED_PERCENT = new IntSetting("latency_speed_percent", 110, 105, 150);
+    public static final IntSetting LATENCY_SPEED_PERCENT = new IntSetting("latency_speed_percent", 108, 103, 125);
     public static final BooleanSetting LATENCY_BADGE = new BooleanSetting("latency_badge", true);
     /** Danmaku shows no new messages while the stream is further behind than this. */
     public static final BooleanSetting DANMAKU_PAUSE_ON_LATENCY = new BooleanSetting("danmaku_pause_on_latency", true);

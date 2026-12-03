@@ -117,8 +117,13 @@ final class Playlists {
         /** True if no segment has a title, then only the ad markers tell about ads. */
         boolean titlesMissing;
 
+        /**
+         * An ad marker counts even before the ad segments arrive: the app starts its ad mode
+         * (the "thank you for watching this ad" banner, no player controls) from the marker
+         * alone, and never leaves it if the ad then does not play. So the player must not see it.
+         */
         boolean hasAds() {
-            return adSegments > 0 || (titlesMissing && hasSignifier);
+            return adSegments > 0 || hasSignifier;
         }
     }
 
